@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="only dark">
+<title>Parental Control & Sealed Lock</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;font-family:'Georgia','Times New Roman',serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#05020d;color:#e8e0d0;user-select:none;-webkit-user-select:none;position:fixed}
+
+.bg{position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(circle at 50% 42%,#2a1054 0%,#150826 40%,#05020d 100%),
+    radial-gradient(circle at 80% 90%,rgba(212,175,55,0.06) 0%,transparent 40%)}
+
+.stars{position:fixed;inset:0;z-index:1;pointer-events:none}
+.star{position:absolute;width:2px;height:2px;border-radius:50%;
+  background:#fde68a;box-shadow:0 0 6px #d4af37;
+  animation:twinkle ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:0.2;transform:scale(0.8)}
+  50%{opacity:1;transform:scale(1.2)}}
+
+.vig{position:fixed;inset:0;z-index:3;pointer-events:none;
+  background:radial-gradient(circle at 50% 45%,transparent 30%,rgba(0,0,0,0.85) 100%)}
+
+.grain{position:fixed;inset:-50%;z-index:4;pointer-events:none;opacity:0.06;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+  animation:grainMove 0.5s steps(3) infinite;mix-blend-mode:overlay}
+@keyframes grainMove{
+  0%{transform:translate(0,0)}33%{transform:translate(-2%,1%)}
+  66%{transform:translate(1%,-2%)}100%{transform:translate(2%,2%)}}
+
+.view { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; z-index: 10; transition: opacity 0.3s ease; }
+.hidden { display: none !important; }
+
+/* Portal Styling */
+.portal-card { background: rgba(22, 27, 34, 0.9); border: 1px solid rgba(212,175,55,0.4); border-radius: 12px; padding: 30px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.8); z-index: 10; }
+.portal-card h1 { color: #d4af37; font-size: 20px; margin-bottom: 20px; letter-spacing: 2px; }
+.btn { width: 100%; padding: 14px; margin: 10px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 15px; transition: 0.2s; }
+.btn-parent { background: linear-gradient(135deg, #238636, #196c2e); color: white; border: 1px solid #2ea043; }
+.btn-child { background: linear-gradient(135deg, #1f6feb, #1158c7); color: white; border: 1px solid #388bfd; }
+.btn-back { background: #da3633; color: white; margin-top: 15px; }
+
+/* Control Panel Styling */
+.dashboard { background: rgba(16, 21, 30, 0.95); border: 1px solid #30363d; border-radius: 12px; padding: 20px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; text-align: left; z-index: 10; }
+.dashboard h2 { color: #58a6ff; margin-bottom: 15px; text-align: center; font-size: 18px; }
+.info-box { background: #0d0f12; border: 1px solid #21262d; border-radius: 8px; padding: 12px; margin-bottom: 15px; font-size: 13px; line-height: 1.6; color: #8b949e; }
+.info-box span { color: #e1e7ed; }
+
+/* Lock Screen Styling */
+.stage{position:relative;z-index:10;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.hero{position:relative;width:180px;height:180px;margin-bottom:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.rune-ring{position:absolute;width:170px;height:170px;animation:spinCW 40s linear infinite}
+.rune-ring .rune{position:absolute;font-size:10px;color:rgba(212,175,55,0.7);font-family:'Courier New',monospace;font-weight:700}
+@keyframes spinCW{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes spinCCW{from{transform:rotate(360deg)}to{transform:rotate(0)}}
+.inner-ring{position:absolute;width:140px;height:140px;border-radius:50%;border:1px dashed rgba(212,175,55,0.5);animation:spinCCW 24s linear infinite}
+.glow{position:absolute;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,0.35) 0%,transparent 65%);filter:blur(8px)}
+
+.msg{position:relative;font-size:18px;font-weight:400;letter-spacing:4px;text-align:center;color:#d4af37;margin-bottom:15px;z-index:6;text-shadow:0 0 10px rgba(212,175,55,0.6)}
+.pin-row{display:flex;gap:18px;margin-bottom:20px;z-index:6;position:relative}
+.pin{width:18px;height:18px;position:relative;display:flex;align-items:center;justify-content:center}
+.pin::before{content:'✦';font-size:18px;color:rgba(212,175,55,0.3);transition:all 0.2s}
+.pin.filled::before{color:#fde68a;text-shadow:0 0 10px #d4af37}
+.pin.error::before{color:#c8102e;text-shadow:0 0 10px #c8102e}
+.pin-row.shake{animation:shake 0.4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+
+.keypad{display:grid;grid-template-columns:repeat(3,60px);gap:10px;z-index:6;padding:14px;border-radius:8px;background:rgba(26,15,46,0.9);border:1px solid rgba(212,175,55,0.35)}
+.key{width:60px;height:60px;border-radius:6px;background:linear-gradient(160deg,#2a1054,#150826);border:1px solid rgba(212,175,55,0.4);color:#e8e0d0;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.key:active{border-color:#d4af37;color:#fde68a;background:#3a1670}
+.key.del,.key.clear{background:linear-gradient(160deg,#3a0a2e,#1a0218);border-color:rgba(200,16,46,0.5);color:#fda4af;font-size:12px;font-family:monospace}
+input[type="password"] { width: 100%; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #30363d; background: #0d0f12; color: white; text-align: center; font-size: 20px; letter-spacing: 5px; }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="stars" id="stars"></div>
+<div class="grain"></div>
+<div class="vig"></div>
+
+<!-- 1. PORTAL UTAMA -->
+<div id="view-portal" class="view">
+    <div class="portal-card">
+        <h1>FAMILY CONTROL</h1>
+        <button class="btn btn-child" onclick="switchView('view-child-lock')">Login Anak (Mode Terkunci)</button>
+        <button class="btn btn-parent" onclick="switchView('view-parent-login')">Login Orang Tua (Panel)</button>
+    </div>
+</div>
+
+<!-- 2. LOGIN ORANG TUA -->
+<div id="view-parent-login" class="view hidden">
+    <div class="portal-card">
+        <h1>LOGIN ORANG TUA</h1>
+        <p style="font-size: 12px; color: #8b949e; margin-bottom: 10px;">Masukkan PIN Akses (Default: 159357)</p>
+        <input type="password" id="parent-pin-input" placeholder="******" maxlength="6">
+        <button class="btn btn-parent" onclick="verifyParentPin()">Buka Panel Kontrol</button>
+        <button class="btn btn-back" onclick="switchView('view-portal')">Kembali</button>
+    </div>
+</div>
+
+<!-- 3. PANEL KONTROL ORANG TUA -->
+<div id="view-parent-dashboard" class="view hidden">
+    <div class="dashboard">
+        <h2>Panel Kontrol Orang Tua</h2>
+        <div class="info-box">
+            <p><strong>Status Perangkat Anak:</strong> <span id="status-lock" style="color: #3fb950;">Terkunci & Teramankan</span></p>
+            <p><strong>Mode Penguncian:</strong> <span>App Pinning / Lock Task Aktif</span></p>
+            <p><strong>Izin Aksesibilitas:</strong> <span style="color: #3fb950;">Aktif</span></p>
+        </div>
+        <p style="font-size: 13px; margin-bottom: 10px; color: #8b949e;">Gunakan PIN Anda (159357) di perangkat anak untuk membuka kunci atau mengizinkan keluar aplikasi.</p>
+        <button class="btn btn-parent" onclick="alert('Pengaturan disimpan!')">Simpan Pengaturan</button>
+        <button class="btn btn-back" onclick="switchView('view-portal')">Keluar Panel</button>
+    </div>
+</div>
+
+<!-- 4. LOGIN / MODE ANAK (TERKUNCI DENGAN APP PINNING SIMULATION) -->
+<div id="view-child-lock" class="view hidden">
+    <div class="stage">
+        <div class="hero">
+            <div class="rune-ring" id="runeRing"></div>
+            <div class="inner-ring"></div>
+            <div class="glow"></div>
+        </div>
+
+        <div class="msg">PERANGKAT TERKUNCI</div>
+        <div style="font-size: 10px; letter-spacing: 2px; color: rgba(232,224,208,0.5); margin-bottom: 15px;">MASUKKAN PIN ORANG TUA UNTUK MEMBUKA</div>
+
+        <div class="pin-row" id="pinRow">
+            <div class="pin"></div>
+            <div class="pin"></div>
+            <div class="pin"></div>
+            <div class="pin"></div>
+            <div class="pin"></div>
+            <div class="pin"></div>
+        </div>
+
+        <div class="keypad" id="keypad"></div>
+        <button class="btn btn-back" style="max-width: 220px; padding: 8px; margin-top: 15px; font-size: 12px;" onclick="switchView('view-portal')">Keluar Mode Anak</button>
+    </div>
+</div>
+
+<script>
+const CORRECT_PIN = '159357';
+
+function switchView(viewId) {
+    document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+    document.getElementById(viewId).classList.remove('hidden');
+    
+    // Jika masuk mode anak, aktifkan fitur Native App Pinning / Lock Task jika didukung AppMint/Bridge
+    if(viewId === 'view-child-lock') {
+        if(window.Android && typeof window.Android.startLockTask === 'function') {
+            window.Android.startLockTask();
+        }
+    }
+}
+
+function verifyParentPin() {
+    const pin = document.getElementById('parent-pin-input').value;
+    if(pin === CORRECT_PIN) {
+        document.getElementById('parent-pin-input').value = '';
+        switchView('view-parent-dashboard');
+    } else {
+        alert('PIN Salah! PIN yang benar adalah 159357');
+    }
+}
+
+/* Star Generator */
+const stars = document.getElementById('stars');
+for(let i=0;i<40;i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random()*100 + '%';
+    s.style.top = Math.random()*100 + '%';
+    s.style.animationDuration = (2 + Math.random()*3) + 's';
+    stars.appendChild(s);
+}
+
+/* Rune Generator */
+const runes = ['ᚠ','ᚢ','ᚦ','ᚨ','ᚱ','ᚲ','ᚷ','ᚹ','ᚺ','ᚾ','ᛁ','ᛃ','ᛈ','ᛉ','ᛊ','ᛏ','ᛒ','ᛖ','ᛗ','ᛚ','ᛜ','ᛞ','ᛟ','✦'];
+const runeRing = document.getElementById('runeRing');
+runes.forEach((rune, i) => {
+    const ang = (i / runes.length) * Math.PI * 2;
+    const x = 85 + Math.cos(ang) * 75 - 5;
+    const y = 85 + Math.sin(ang) * 75 - 7;
+    const el = document.createElement('div');
+    el.className = 'rune';
+    el.textContent = rune;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    runeRing.appendChild(el);
+});
+
+/* Keypad Logic for Child Lock / Unlock */
+const keypad = document.getElementById('keypad');
+const keys = ['1','2','3','4','5','6','7','8','9','clear','0','del'];
+let enteredPin = [];
+const pins = document.querySelectorAll('#view-child-lock .pin');
+const pinRow = document.getElementById('pinRow');
+
+keys.forEach(k => {
+    const el = document.createElement('div');
+    el.className = k === 'del' || k === 'clear' ? 'key ' + k : 'key';
+    el.textContent = k === 'del' ? 'DEL' : (k === 'clear' ? 'C' : k);
+    el.onclick = () => handleChildKey(k);
+    keypad.appendChild(el);
+});
+
+function handleChildKey(k) {
+    if(k === 'del') {
+        if(enteredPin.length > 0) { enteredPin.pop(); renderChildPins(); }
+        return;
+    }
+    if(k === 'clear') {
+        enteredPin = [];
+        renderChildPins();
+        return;
+    }
+    if(enteredPin.length >= 6) return;
+    enteredPin.push(k);
+    renderChildPins();
+    
+    if(enteredPin.length === 6) {
+        setTimeout(checkChildPin, 200);
+    }
+}
+
+function renderChildPins() {
+    pins.forEach((p, i) => {
+        p.classList.toggle('filled', i < enteredPin.length);
+        p.classList.remove('error');
+    });
+}
+
+function checkChildPin() {
+    if(enteredPin.join('') === CORRECT_PIN) {
+        alert('Akses Terbuka oleh Orang Tua!');
+        enteredPin = [];
+        renderChildPins();
+        switchView('view-portal');
+    } else {
+        pins.forEach(p => p.classList.add('error'));
+        pinRow.classList.add('shake');
+        setTimeout(() => {
+            pinRow.classList.remove('shake');
+            enteredPin = [];
+            renderChildPins();
+        }, 400);
+    }
+}
+</script>
+</body>
+</html>
